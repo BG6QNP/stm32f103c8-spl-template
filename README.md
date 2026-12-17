@@ -86,5 +86,6 @@ pio device monitor      # 串口监视器（115200）
 
 ## License
 
-- `src/spl/` 中的 STM32F10x Standard Peripheral Library 版权归 STMicroelectronics 所有，遵循其附带许可（见各源文件头部说明）。
-- 其余工程代码可自由使用和修改。
+- **作者原创部分**（`platformio.ini`、`src/main.c`、`.gitignore`、`README.md` 等本模板新增文件）：采用 [MIT License](LICENSE)，Copyright (c) 2026 BG6QNP。
+- **第三方内容**：`src/spl/` 与 `include/stm32f10x_conf.h` 来自 STMicroelectronics 的 STM32F10x Standard Peripheral Library V3.5.0，为原样收录、未作修改，版权归 STMicroelectronics 所有，**不受本仓库 MIT 许可约束**。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 本项目与 STMicroelectronics 无关联；"ST"、"STM32" 为其商标，仅作兼容性描述使用。

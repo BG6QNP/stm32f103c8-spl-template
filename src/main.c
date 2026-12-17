@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 BG6QNP
+ * SPDX-License-Identifier: MIT
+ */
+
 #include "stm32f10x.h"
 
 /*
