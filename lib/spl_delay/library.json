@@ -1,0 +1,17 @@
+{
+  "name": "spl_delay",
+  "version": "1.0.0",
+  "description": "Blocking delay library (us / ms / s) for STM32F10x SPL projects using the Cortex-M3 SysTick timer.",
+  "keywords": ["stm32", "stm32f1", "spl", "delay", "systick", "cmsis"],
+  "authors": {
+    "name": "BG6QNP",
+    "maintainer": true
+  },
+  "license": "MIT",
+  "frameworks": "cmsis",
+  "platforms": "ststm32",
+  "headers": "spl_delay.h",
+  "build": {
+    "srcDir": "src"
+  }
+}

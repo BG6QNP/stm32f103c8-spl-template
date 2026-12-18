@@ -4,7 +4,8 @@
 
 - 构建系统：PlatformIO（`platform = ststm32`，`framework = cmsis`）
 - 外设库：ST 官方 STM32F10x Standard Peripheral Library V3.5.0（完整 23 个外设驱动，随工程编译）
-- 默认功能：HSE 8 MHz 经 PLL ×9 → SYSCLK 72 MHz，PC13 板载 LED 闪烁
+- 默认功能：HSE 8 MHz 经 PLL ×9 → SYSCLK 72 MHz，PC13 板载 LED 以 500 ms 间隔闪烁
+- 内置个人延时库：`lib/spl_delay`，提供 `delay_us()` / `delay_ms()` / `delay_s()`
 - 下载/调试：ST-Link V2（SWD）
 
 ## 快速开始
@@ -50,6 +51,13 @@ pio device monitor      # 串口监视器（115200）
 ├── platformio.ini              # 环境、板卡、编译宏
 ├── include/
 │   └── stm32f10x_conf.h        # SPL 模块裁剪配置
+├── lib/
+│   └── spl_delay/              # 个人延时库（SysTick，us / ms / s）
+│       ├── library.json
+│       ├── README.md
+│       └── src/
+│           ├── spl_delay.h
+│           └── spl_delay.c
 └── src/
     ├── main.c                  # 72 MHz 时钟配置 + PC13 闪灯
     └── spl/
@@ -78,6 +86,24 @@ pio device monitor      # 串口监视器（115200）
 | `STM32F10X_CL` | 互联型 | STM32F105/107 |
 
 - 换成 F4 等其他系列时，本模板的 SPL 驱动不适用，需要更换对应外设库。
+
+## 延时库 spl_delay
+
+`lib/spl_delay/` 是一个可独立复制到其他工程的个人 PlatformIO 库（基于 SysTick 轮询，不占用中断）：
+
+```c
+#include "spl_delay.h"
+
+delay_init();       /* 系统时钟配置完成后调用一次 */
+delay_us(100);      /* 100 微秒 */
+delay_ms(500);      /* 500 毫秒 */
+delay_s(1);         /* 1 秒 */
+```
+
+- 支持任意长度延时（内部自动按 SysTick 24 位计数分段，使用 64 位计算）。
+- 修改系统时钟后需重新调用 `delay_init()`。
+- 阻塞式忙等，不适合在 RTOS 任务中做长时间延时（应使用 RTOS 自身的延时 API，如 `vTaskDelay()`）。
+- 在工程中复用时直接拷贝整个 `lib/spl_delay/` 目录即可；确保 `platformio.ini` 的 `build_flags` 含 `-Iinclude -Isrc/spl/inc -Isrc/spl/cmsis`。
 
 ## 添加外设
 

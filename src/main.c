@@ -1,9 +1,5 @@
-/*
- * Copyright (c) 2026 BG6QNP
- * SPDX-License-Identifier: MIT
- */
-
 #include "stm32f10x.h"
+#include "spl_delay.h"
 
 /*
  * STM32F103C8T6 Blue Pill:
@@ -57,24 +53,18 @@ static void led_init(void)
     GPIO_Init(GPIOC, &gpio);
 }
 
-static void delay_loop(volatile uint32_t count)
-{
-    while (count--) {
-        __NOP();
-    }
-}
-
 int main(void)
 {
     system_clock_72mhz();
+    delay_init();
     led_init();
 
     for (;;) {
-        /* The on-board PC13 LED is active-low on a standard Blue Pill. */
+        /* PC13 LED is active-low (on-board LED and external LED to 3.3V). */
         GPIO_WriteBit(GPIOC, GPIO_Pin_13, Bit_RESET);
-        delay_loop(720000);
+        delay_ms(500);
 
         GPIO_WriteBit(GPIOC, GPIO_Pin_13, Bit_SET);
-        delay_loop(720000);
+        delay_ms(500);
     }
 }
