@@ -5,7 +5,9 @@
 - 构建系统：PlatformIO（`platform = ststm32`，`framework = cmsis`）
 - 外设库：ST 官方 STM32F10x Standard Peripheral Library V3.5.0（完整 23 个外设驱动，随工程编译）
 - 默认功能：HSE 8 MHz 经 PLL ×9 → SYSCLK 72 MHz，PC13 板载 LED 以 500 ms 间隔闪烁
-- 内置个人延时库：`lib/spl_delay`，提供 `delay_us()` / `delay_ms()` / `delay_s()`
+- 内置个人库：
+  - `lib/spl_clock`：系统时钟配置（HSE 8 MHz → PLL ×9 → 72 MHz），带超时与失败恢复
+  - `lib/spl_delay`：阻塞延时（`delay_us()` / `delay_ms()` / `delay_s()`）
 - 下载/调试：ST-Link V2（SWD）
 
 ## 快速开始
@@ -52,6 +54,12 @@ pio device monitor      # 串口监视器（115200）
 ├── include/
 │   └── stm32f10x_conf.h        # SPL 模块裁剪配置
 ├── lib/
+│   ├── spl_clock/              # 个人时钟库（72 MHz 配置，超时/错误恢复）
+│   │   ├── library.json
+│   │   ├── README.md
+│   │   └── src/
+│   │       ├── spl_clock.h
+│   │       └── spl_clock.c
 │   └── spl_delay/              # 个人延时库（SysTick，us / ms / s）
 │       ├── library.json
 │       ├── README.md
@@ -59,7 +67,7 @@ pio device monitor      # 串口监视器（115200）
 │           ├── spl_delay.h
 │           └── spl_delay.c
 └── src/
-    ├── main.c                  # 72 MHz 时钟配置 + PC13 闪灯
+    ├── main.c                  # 时钟初始化 + PC13 闪灯
     └── spl/
         ├── cmsis/              # stm32f10x.h、system_stm32f10x.h
         ├── inc/                # SPL 外设头文件（23 个模块）
@@ -71,7 +79,7 @@ pio device monitor      # 串口监视器（115200）
 - `framework = cmsis`：由 PlatformIO 提供正确的启动文件 `startup_stm32f103xb.S`、链接脚本和 CMSIS 内核头文件。
 - 外设驱动使用工程内的 ST 官方 SPL V3.5.0，不引入 HAL。
 - **刻意不包含** SPL 自带的启动文件和 `system_stm32f10x.c`，避免与 CMSIS framework 重复定义。
-- CMSIS framework 的 `SystemInit()` 不配置时钟，因此 `main.c` 中的 `system_clock_72mhz()` 使用 SPL 的 RCC 驱动把系统时钟配置到 72 MHz（AHB 72 MHz、APB2 72 MHz、APB1 36 MHz、ADC 12 MHz）。
+- CMSIS framework 的 `SystemInit()` 不配置时钟，因此 `main.c` 在启动时显式调用 `lib/spl_clock` 的 `clock_init_72mhz_hse()`，使用 SPL 的 RCC 驱动把系统时钟配置到 72 MHz（AHB 72 MHz、APB2 72 MHz、APB1 36 MHz、ADC 12 MHz），配置失败时返回错误码并通过快闪 LED 提示（系统保持在 HSI 8 MHz）。
 
 ## 更换芯片 / 板卡
 
@@ -86,6 +94,24 @@ pio device monitor      # 串口监视器（115200）
 | `STM32F10X_CL` | 互联型 | STM32F105/107 |
 
 - 换成 F4 等其他系列时，本模板的 SPL 驱动不适用，需要更换对应外设库。
+
+## 时钟库 spl_clock
+
+`lib/spl_clock/` 负责把系统时钟从 HSE 8 MHz 配置到 72 MHz：
+
+```c
+#include "spl_clock.h"
+
+if (clock_init_72mhz_hse() != CLOCK_OK) {
+    /* 配置失败：芯片仍在 HSI 8 MHz 安全运行，可闪灯报警或停机 */
+}
+delay_init();   /* 必须在时钟配置成功后调用 */
+```
+
+- 返回 `CLOCK_OK` / `CLOCK_ERR_HSE_TIMEOUT` / `CLOCK_ERR_PLL_TIMEOUT` / `CLOCK_ERR_SYSCLK_TIMEOUT`，所有等待均带超时，不会死等。
+- 任一环节失败都会 `RCC_DeInit()` 恢复 HSI 8 MHz、关闭 PLL/HSE、恢复 Flash 0 等待周期，并更新 `SystemCoreClock`。
+- 配置结果：SYSCLK/HCLK 72 MHz、APB2 72 MHz、APB1 36 MHz、ADC 12 MHz、Flash 2 等待周期 + 预取。
+- 换晶振频率或目标主频时修改 `lib/spl_clock/src/spl_clock.c` 中的 RCC 参数与 Flash 等待周期。
 
 ## 延时库 spl_delay
 

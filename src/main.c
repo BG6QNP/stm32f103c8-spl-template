@@ -1,4 +1,5 @@
 #include "stm32f10x.h"
+#include "spl_clock.h"
 #include "spl_delay.h"
 
 /*
@@ -6,40 +7,9 @@
  *   HSE = 8 MHz crystal, SYSCLK = 72 MHz, AHB = 72 MHz,
  *   APB2 = 72 MHz, APB1 = 36 MHz, ADC = 12 MHz.
  *
- * framework = cmsis only provides an empty SystemInit(), so the clock tree
- * is configured here with the Standard Peripheral Library RCC driver.
+ * Clock configuration lives in lib/spl_clock: it returns a status code
+ * instead of hanging forever if the crystal or PLL fails.
  */
-static void system_clock_72mhz(void)
-{
-    RCC_DeInit();
-
-    RCC_HSEConfig(RCC_HSE_ON);
-    if (RCC_WaitForHSEStartUp() != SUCCESS) {
-        for (;;) {
-            /* HSE failed to start; check the 8 MHz crystal / load capacitors. */
-        }
-    }
-
-    FLASH_PrefetchBufferCmd(FLASH_PrefetchBuffer_Enable);
-    FLASH_SetLatency(FLASH_Latency_2);
-
-    RCC_HCLKConfig(RCC_SYSCLK_Div1);
-    RCC_PCLK2Config(RCC_HCLK_Div1);
-    RCC_PCLK1Config(RCC_HCLK_Div2);
-    RCC_ADCCLKConfig(RCC_PCLK2_Div6);
-
-    RCC_PLLConfig(RCC_PLLSource_HSE_Div1, RCC_PLLMul_9);
-    RCC_PLLCmd(ENABLE);
-    while (RCC_GetFlagStatus(RCC_FLAG_PLLRDY) == RESET) {
-    }
-
-    RCC_SYSCLKConfig(RCC_SYSCLKSource_PLLCLK);
-    while (RCC_GetSYSCLKSource() != 0x08) {
-        /* 0x08: PLL is used as system clock source. */
-    }
-
-    SystemCoreClockUpdate();
-}
 
 static void led_init(void)
 {
@@ -53,9 +23,26 @@ static void led_init(void)
     GPIO_Init(GPIOC, &gpio);
 }
 
+/* Clock init failed: the chip stays on HSI 8 MHz, fast-blink to signal it. */
+static void clock_error_halt(void)
+{
+    delay_init();   /* SystemCoreClock already reflects the recovered HSI clock */
+    led_init();
+
+    for (;;) {
+        GPIO_WriteBit(GPIOC, GPIO_Pin_13, Bit_RESET);
+        delay_ms(100);
+        GPIO_WriteBit(GPIOC, GPIO_Pin_13, Bit_SET);
+        delay_ms(100);
+    }
+}
+
 int main(void)
 {
-    system_clock_72mhz();
+    if (clock_init_72mhz_hse() != CLOCK_OK) {
+        clock_error_halt();
+    }
+
     delay_init();
     led_init();
 

@@ -1,0 +1,17 @@
+{
+  "name": "spl_clock",
+  "version": "1.0.0",
+  "description": "System clock configuration library for STM32F103 (SPL): HSE 8 MHz -> PLL x9 -> 72 MHz with timeout and error recovery.",
+  "keywords": ["stm32", "stm32f1", "stm32f103", "spl", "clock", "rcc", "pll"],
+  "authors": {
+    "name": "BG6QNP",
+    "maintainer": true
+  },
+  "license": "MIT",
+  "frameworks": "cmsis",
+  "platforms": "ststm32",
+  "headers": "spl_clock.h",
+  "build": {
+    "srcDir": "src"
+  }
+}
